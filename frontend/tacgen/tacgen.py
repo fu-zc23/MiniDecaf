@@ -222,8 +222,8 @@ class TACGen():
         op = {
             node.UnaryOp.Neg: tacop.TacUnaryOp.NEG,
             # You can add unary operations here.
-            node.UnaryOp.BitNot: tacop.TacUnaryOp.BIT_NOT,
-            node.UnaryOp.LogicNot: tacop.TacUnaryOp.LOGIC_NOT,
+            node.UnaryOp.BitNot: tacop.TacUnaryOp.BNOT,
+            node.UnaryOp.LogicNot: tacop.TacUnaryOp.LNOT,
         }[expr.op]
         expr.setattr("val", mv.emitUnary(op, expr.operand.getattr("val")))
 
@@ -235,6 +235,10 @@ class TACGen():
             node.BinaryOp.Add: tacop.TacBinaryOp.ADD,
             node.BinaryOp.LogicOr: tacop.TacBinaryOp.LOR,
             # You can add binary operations here.
+            node.BinaryOp.Sub: tacop.TacBinaryOp.SUB,
+            node.BinaryOp.Mul: tacop.TacBinaryOp.MUL,
+            node.BinaryOp.Div: tacop.TacBinaryOp.DIV,
+            node.BinaryOp.Mod: tacop.TacBinaryOp.MOD,
         }[expr.op]
         expr.setattr(
             "val", mv.emitBinary(op, expr.lhs.getattr("val"), expr.rhs.getattr("val"))

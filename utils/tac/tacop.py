@@ -20,14 +20,18 @@ class InstrKind(Enum):
 @unique
 class TacUnaryOp(Enum):
     NEG = auto()
-    BIT_NOT = auto()
-    LOGIC_NOT = auto()
+    BNOT = auto()
+    LNOT = auto()
 
 # Kinds of binary operations.
 @unique
 class TacBinaryOp(Enum):
     ADD = auto()
     LOR = auto()
+    SUB = auto()
+    MUL = auto()
+    DIV = auto()
+    MOD = auto()
 
 
 # Kinds of branching with conditions.

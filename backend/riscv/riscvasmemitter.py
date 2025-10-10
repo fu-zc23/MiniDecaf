@@ -76,8 +76,8 @@ class RiscvAsmEmitter():
             op = {
                 TacUnaryOp.NEG: RvUnaryOp.NEG,
                 # You can add unary operations here.
-                TacUnaryOp.BIT_NOT: RvUnaryOp.NOT,
-                TacUnaryOp.LOGIC_NOT: RvUnaryOp.SEQZ,
+                TacUnaryOp.BNOT: RvUnaryOp.NOT,
+                TacUnaryOp.LNOT: RvUnaryOp.SEQZ,
             }[instr.op]
             self.seq.append(Riscv.Unary(op, instr.dst, instr.operand))
 
@@ -93,6 +93,10 @@ class RiscvAsmEmitter():
                 op = {
                     TacBinaryOp.ADD: RvBinaryOp.ADD,
                     # You can add binary operations here.
+                    TacBinaryOp.SUB: RvBinaryOp.SUB,
+                    TacBinaryOp.MUL: RvBinaryOp.MUL,
+                    TacBinaryOp.DIV: RvBinaryOp.DIV,
+                    TacBinaryOp.MOD: RvBinaryOp.REM,
                 }[instr.op]
                 self.seq.append(Riscv.Binary(op, instr.dst, instr.lhs, instr.rhs))
 
