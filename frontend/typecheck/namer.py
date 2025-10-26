@@ -112,7 +112,7 @@ class Namer(Visitor[ScopeStack, None]):
         """
         1. Refer to the implementation of visitBinary.
         """
-        if not ctx.lookup(expr.lhs.value):
+        if not isinstance(expr.lhs, Identifier):
             raise DecafSyntaxError("not a lvalue")
         expr.lhs.accept(self, ctx)
         expr.rhs.accept(self, ctx)
