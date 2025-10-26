@@ -95,13 +95,22 @@ class Namer(Visitor[Scope, None]):
         3. Set the 'symbol' attribute of decl.
         4. If there is an initial value, visit it.
         """
-        raise NotImplementedError
+        if ctx.lookup(decl.ident.value):
+            raise DecafDeclConflictError(decl.ident.value)
+        symbol = VarSymbol(decl.ident.value, decl.var_t.type)
+        ctx.declare(symbol)
+        decl.setattr("symbol", symbol)
+        if decl.init_expr:
+            decl.init_expr.accept(self, ctx)
 
     def visitAssignment(self, expr: Assignment, ctx: Scope) -> None:
         """
         1. Refer to the implementation of visitBinary.
         """
-        raise NotImplementedError
+        if not ctx.lookup(expr.lhs.value):
+            raise DecafSyntaxError("not a lvalue")
+        expr.lhs.accept(self, ctx)
+        expr.rhs.accept(self, ctx)
 
     def visitUnary(self, expr: Unary, ctx: Scope) -> None:
         expr.operand.accept(self, ctx)
@@ -122,7 +131,10 @@ class Namer(Visitor[Scope, None]):
         2. If it has not been declared, raise a DecafUndefinedVarError.
         3. Set the 'symbol' attribute of ident.
         """
-        raise NotImplementedError
+        symbol = ctx.lookup(ident.value)
+        if not symbol:
+            raise DecafUndefinedVarError(ident.value)
+        ident.setattr("symbol", symbol)
 
     def visitIntLiteral(self, expr: IntLiteral, ctx: Scope) -> None:
         value = expr.value
