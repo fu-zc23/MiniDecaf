@@ -39,9 +39,10 @@ class BruteRegAlloc(RegAlloc):
         for bb in graph.iterator():
             # you need to think more here
             # maybe we don't need to alloc regs for all the basic blocks
-            if bb.label is not None:
-                subEmitter.emitLabel(bb.label)
-            self.localAlloc(bb, subEmitter)
+            if bb.id in graph.reachable:
+                if bb.label is not None:
+                    subEmitter.emitLabel(bb.label)
+                self.localAlloc(bb, subEmitter)
         subEmitter.emitFunc()
 
     def bind(self, temp: Temp, reg: Reg):

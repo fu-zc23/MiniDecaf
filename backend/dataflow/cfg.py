@@ -28,6 +28,18 @@ class CFG:
         to find all the reachable basic blocks.
         """
 
+        self.reachable = set()
+
+        def dfs(id):
+            if id in self.reachable:
+                return
+            self.reachable.add(id)
+            for succ in self.getSucc(id):
+                dfs(succ)
+
+        if len(self.nodes) > 0:
+            dfs(0)
+
     def getBlock(self, id):
         return self.nodes[id]
 
