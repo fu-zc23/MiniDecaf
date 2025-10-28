@@ -117,7 +117,18 @@ def p_relational(self: Parser) -> Expression:
     """ TODO
     1. Refer to the implementation of 'p_equality'.
     """
-    pass
+
+    """
+    equivalent EBNF:
+    relational: additive { '<' additive | '>' additive | '<=' additive | '>=' additive }
+    """
+    lookahead = self.lookahead
+    node = p_additive(self)
+    while self.next in ("Less", "Greater", "LessEqual", "GreaterEqual"):
+        op = BinaryOp.backward_search(lookahead())
+        rhs = p_additive(self)
+        node = Binary(op, node, rhs)
+    return node
 
 
 @first(*p_relational.first)
@@ -151,7 +162,18 @@ def p_logical_and(self: Parser) -> Expression:
     """ TODO
     1. Refer to the implementation of 'p_logical_or'.
     """
-    pass
+    
+    """
+    equivalent EBNF:
+    logical_and: equality { '&&' equality }
+    """
+    lookahead = self.lookahead
+    node = p_equality(self)
+    while self.next in ("And",):
+        op = BinaryOp.backward_search(lookahead())
+        rhs = p_equality(self)
+        node = Binary(op, node, rhs)
+    return node
 
 
 @first(*p_logical_and.first)
@@ -211,6 +233,10 @@ def p_assignment(self: Parser) -> Expression:
         3. Build an `Assignment` node with node (as lhs) and rhs
         4. Return the node.
         """
+        lookahead()
+        rhs = p_expression(self)
+        node = Assignment(node, rhs)
+        return node
     else:
         return node
 
@@ -224,10 +250,10 @@ def p_expression(self: Parser) -> Expression:
     """ TODO
     1. Parse assignment and return it.
     """
-    pass
+    return p_assignment(self)
 
 
-@first()  # TODO fill in first set
+@first("Return", "Semi", *p_expression.first, "LBrace")  # TODO fill in first set
 def p_statement(self: Parser) -> Statement:
     "statement : return | ( expression )? ';' | block"
 
@@ -243,6 +269,10 @@ def p_statement(self: Parser) -> Statement:
     1. Call the corresponding parsing function and return its result if `self.next` in p_return.first/p_block.first
     2. Otherwise just raise error as below.
     """
+    if self.next == "Return":
+        return p_return(self)
+    elif self.next == "LBrace":
+        return p_block(self)
     raise DecafSyntaxError(self.next_token)
 
 
@@ -259,7 +289,8 @@ def p_declaration(self: Parser) -> Declaration:
         2. Parse expression to get the initial value.
         3. Set the child `init_expr` of `decl`.
         """
-        pass
+        lookahead()
+        decl.init_expr = p_expression(self)
     return decl
 
 
@@ -271,10 +302,12 @@ def p_block(self: Parser) -> Block:
         "TODO: Return either a `Statement` or a `Declaration` that represents the next block_item in block"
         if self.next in p_statement.first:
             # TODO: Complete the action if the next is a statement.
-            pass
+            return p_statement(self)
         elif self.next in p_declaration.first:
             # TODO: Complete the action if the next is a declaration.
-            pass
+            node = p_declaration(self)
+            self.lookahead("Semi")
+            return node
         else:
             raise DecafSyntaxError(self.next_token)
 
@@ -285,6 +318,10 @@ def p_block(self: Parser) -> Block:
 	2. use `p_block_item` to parse block item until `RBrace` is met
 	3. Match token 'RBrace'
 	"""
+    lookahead("LBrace")
+    while self.next != "RBrace":
+        block.children.append(p_block_item(self))
+    lookahead("RBrace")
 
     return block
 
@@ -298,7 +335,10 @@ def p_return(self: Parser) -> Return:
     3. Match token 'Semi'.
     4. Build a `Return` node and return it.
     """
-    pass
+    self.lookahead("Return")
+    expr = p_expression(self)
+    self.lookahead("Semi")
+    return Return(expr)
 
 
 def p_type(self: Parser) -> TypeLiteral:
@@ -308,7 +348,8 @@ def p_type(self: Parser) -> TypeLiteral:
     1. Match token 'Int'.
     2. Build a `TInt` node and return it.
     """
-    pass
+    self.lookahead("Int")
+    return TInt()
 
 
 def p_program(self: Parser) -> Program:
