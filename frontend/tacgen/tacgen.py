@@ -262,7 +262,19 @@ class TACGen():
         """
         1. Refer to the implementation of visitIf and visitBinary.
         """
-        raise NotImplementedError
+        expr.cond.accept(self, mv)
+        skipLabel = mv.freshLabel()
+        exitLabel = mv.freshLabel()
+        mv.emitCondBranch(
+            tacop.CondBranchOp.BEQ, expr.cond.getattr("val"), skipLabel
+        )
+        expr.then.accept(self, mv)
+        expr.setattr("val", expr.then.getattr("val"))
+        mv.emitBranch(exitLabel)
+        mv.emitLabel(skipLabel)
+        expr.otherwise.accept(self, mv)
+        mv.emitAssignment(expr.getattr("val"), expr.otherwise.getattr("val"))
+        mv.emitLabel(exitLabel)
 
     def visitIntLiteral(self, expr: IntLiteral, mv: TACFuncEmitter) -> None:
         expr.setattr("val", mv.emitLoad(expr.value))
