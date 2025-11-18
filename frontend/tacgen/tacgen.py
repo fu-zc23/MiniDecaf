@@ -1,4 +1,4 @@
-from frontend.ast.node import Optional
+from frontend.ast.node import Optional, NullType
 from frontend.ast.tree import Function, Optional
 from frontend.ast import node
 from frontend.ast.tree import *
@@ -156,6 +156,9 @@ class TACGen():
     def visitBreak(self, stmt: Break, mv: TACFuncEmitter) -> None:
         mv.emitBranch(mv.getBreakLabel())
 
+    def visitContinue(self, stmt: Continue, mv: TACFuncEmitter) -> None:
+        mv.emitBranch(mv.getContinueLabel())
+
     def visitIdentifier(self, ident: Identifier, mv: TACFuncEmitter) -> None:
         """
         1. Set the 'val' attribute of ident as the temp variable of the 'symbol' attribute of ident.
@@ -223,6 +226,26 @@ class TACGen():
         mv.emitLabel(breakLabel)
         mv.closeLoop()
 
+    def visitFor(self, stmt: For, mv: TACFuncEmitter) -> None:
+        beginLabel = mv.freshLabel()
+        loopLabel = mv.freshLabel()
+        breakLabel = mv.freshLabel()
+        mv.openLoop(breakLabel, loopLabel)
+
+        stmt.init.accept(self, mv)
+        mv.emitLabel(beginLabel)
+        stmt.cond.accept(self, mv)
+        mv.emitCondBranch(tacop.CondBranchOp.BEQ, stmt.cond.getattr("val"), breakLabel)
+        stmt.body.accept(self, mv)
+
+        mv.emitLabel(loopLabel)
+        stmt.update.accept(self, mv)
+        mv.emitBranch(beginLabel)
+
+        mv.emitLabel(breakLabel)
+        mv.closeLoop()
+
+
     def visitUnary(self, expr: Unary, mv: TACFuncEmitter) -> None:
         expr.operand.accept(self, mv)
 
@@ -278,3 +301,6 @@ class TACGen():
 
     def visitIntLiteral(self, expr: IntLiteral, mv: TACFuncEmitter) -> None:
         expr.setattr("val", mv.emitLoad(expr.value))
+
+    def visitNULL(self, stmt: NullType, mv: TACFuncEmitter) -> None:
+        pass

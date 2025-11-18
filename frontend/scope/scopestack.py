@@ -7,6 +7,7 @@ from .scope import Scope
 class ScopeStack:
     def __init__(self, globalscope: Scope) -> None:
         self.stack = [globalscope]
+        self.loopDepth = 0
 
     def push(self, scope: Scope) -> None:
         self.stack.append(scope)
@@ -29,3 +30,12 @@ class ScopeStack:
             if symbol is not None:
                 return symbol
         return None
+    
+    def openLoop(self) -> None:
+        self.loopDepth += 1
+
+    def closeLoop(self) -> None:
+        self.loopDepth -= 1
+
+    def inLoop(self) -> bool:
+        return self.loopDepth > 0
