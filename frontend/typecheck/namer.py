@@ -38,13 +38,50 @@ class Namer(Visitor[ScopeStack, None]):
         if not program.hasMainFunc():
             raise DecafNoMainFuncError
 
-        for func in program.functions().values():
+        for func in program.children:
             func.accept(self, ctx)
 
     def visitFunction(self, func: Function, ctx: ScopeStack) -> None:
+        funcSymbol = ctx.globalscope.lookup(func.ident.value)
+        
+        if funcSymbol is None:
+            funcSymbol = FuncSymbol(func.ident.value, func.ret_t.type, ctx.globalscope)
+            for param in func.params:
+                funcSymbol.addParaType(param.var_t.type)
+            ctx.globalscope.declare(funcSymbol)
+            func.setattr('symbol', funcSymbol)
+        else:
+            raise DecafDeclConflictError(func.ident.value)
+
         ctx.push(Scope(ScopeKind.LOCAL))
-        func.body.accept(self, ctx)
+        for param in func.params:
+            param.accept(self, ctx)
+        if func.body:
+            for child in func.body:
+                child.accept(self, ctx)
         ctx.pop()
+
+    def visitParameter(self, param: Parameter, ctx: ScopeStack) -> None:
+        symbol = ctx.conflict(param.ident.value)
+        if symbol is not None:
+            raise DecafDeclConflictError(param.ident.value)
+        symbol = VarSymbol(param.ident.value, param.var_t.type)
+        ctx.declare(symbol)
+        param.setattr('symbol', symbol)
+
+    def visitCall(self, call: Call, ctx: ScopeStack) -> None:
+        funcSymbol = ctx.conflict(call.ident.value)
+        if funcSymbol is not None:
+            raise DecafBadFuncCallError(call.ident.value)
+            
+        funcSymbol = ctx.globalscope.lookup(call.ident.value)
+        if funcSymbol is None or not funcSymbol.isFunc:
+            raise DecafUndefinedFuncError(call.ident.value)
+        if funcSymbol.parameterNum != len(call.args):
+            raise DecafBadFuncCallError(call.ident.value)
+        call.setattr('symbol', funcSymbol)
+        for arg in call.args:
+            arg.accept(self, ctx)
 
     def visitBlock(self, block: Block, ctx: ScopeStack) -> None:
         ctx.push(Scope(ScopeKind.LOCAL))

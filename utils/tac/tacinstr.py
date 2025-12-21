@@ -54,6 +54,19 @@ class Assign(TACInstr):
         v.visitAssign(self)
 
 
+class Call(TACInstr):
+    def __init__(self, dst: Temp, func: Label, args: list[Temp]) -> None:
+        super().__init__(InstrKind.SEQ, [dst], args, None)
+        self.dst = dst
+        self.func = func
+        self.args = args
+
+    def __str__(self) -> str:
+        return "%s = CALL %s(%s)" % (self.dst, self.func.__str__(), ", ".join([str(arg) for arg in self.args]))
+
+    def accept(self, v: TACVisitor) -> None:
+        v.visitCall(self)
+
 # Loading an immediate 32-bit constant.
 class LoadImm4(TACInstr):
     def __init__(self, dst: Temp, value: int) -> None:

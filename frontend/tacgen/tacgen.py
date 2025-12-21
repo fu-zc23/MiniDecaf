@@ -68,6 +68,10 @@ class TACFuncEmitter:
     def emitAssignment(self, dst: Temp, src: Temp) -> Temp:
         self.func.add(Assign(dst, src))
         return src
+    
+    def emitCall(self, dst: Temp, func: FuncLabel, args: list[Temp]) -> Temp:
+        self.func.add(Call(dst, func, args))
+        return dst
 
     def emitLoad(self, value: Union[int, str]) -> Temp:
         temp = self.freshTemp()
@@ -140,7 +144,9 @@ class TACGen():
         tacFuncs = []
         for funcName, astFunc in program.functions().items():
             # in step9, you need to use real parameter count
-            emitter = TACFuncEmitter(FuncLabel(funcName), 0, labelManager)
+            emitter = TACFuncEmitter(FuncLabel(funcName), len(astFunc.params), labelManager)
+            for param in astFunc.params:
+                param.accept(self, emitter)
             astFunc.body.accept(self, emitter)
             tacFuncs.append(emitter.emitEnd())
         return TACProg(tacFuncs)
@@ -187,6 +193,17 @@ class TACGen():
         expr.setattr(
             "val", mv.emitAssignment(expr.lhs.getattr("symbol").temp, expr.rhs.getattr("val"))
         )
+
+    def visitParameter(self, param: Parameter, mv: TACFuncEmitter) -> None:
+        param.getattr("symbol").temp = mv.freshTemp()
+
+    def visitCall(self, call: Call, mv: TACFuncEmitter) -> None:
+        temp = mv.freshTemp()
+        for arg in call.args:
+            arg.accept(self, mv)
+        args = [arg.getattr("val") for arg in call.args]
+        mv.emitCall(temp, FuncLabel(call.ident.value), args)
+        call.setattr("val", temp)
 
     def visitIf(self, stmt: If, mv: TACFuncEmitter) -> None:
         stmt.cond.accept(self, mv)
@@ -244,7 +261,6 @@ class TACGen():
 
         mv.emitLabel(breakLabel)
         mv.closeLoop()
-
 
     def visitUnary(self, expr: Unary, mv: TACFuncEmitter) -> None:
         expr.operand.accept(self, mv)

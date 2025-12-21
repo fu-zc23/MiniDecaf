@@ -199,3 +199,14 @@ class Riscv:
 
         def __str__(self) -> str:
             return "ret"
+        
+    class Call(BackendInstr):
+        def __init__(self, target: Label, dst: Temp, args: list[Temp]) -> None:
+            super().__init__(InstrKind.SEQ, [dst], args, target)
+            self.target = target
+            self.dst = dst
+            self.args = args
+
+        def __str__(self) -> str:
+            return "call " + str(self.target.name)
+        

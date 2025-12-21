@@ -64,7 +64,10 @@ class BruteRegAlloc(RegAlloc):
         for loc in bb.allSeq():
             subEmitter.emitComment(str(loc.instr))
 
-            self.allocForLoc(loc, subEmitter)
+            if isinstance(loc.instr, Riscv.Call):
+                self.allocForCall(loc, subEmitter)
+            else:
+                self.allocForLoc(loc, subEmitter)
 
         for tempindex in bb.liveOut:
             if tempindex in self.bindings:
@@ -74,6 +77,37 @@ class BruteRegAlloc(RegAlloc):
             self.allocForLoc(bb.locs[len(bb.locs) - 1], subEmitter)
         
         self.bindings.clear()  
+
+    def allocForCall(self, loc: Loc, subEmitter: RiscvSubroutineEmitter):
+        instr = loc.instr
+        # 保存 caller-saved 寄存器
+        regs_to_save = []
+        for tempindex in loc.liveIn:
+            if tempindex in self.bindings:
+                reg = self.bindings[tempindex]
+                temp = reg.temp
+                if reg in Riscv.CallerSaved:
+                    regs_to_save.append((temp, reg))
+                    subEmitter.emitStoreToStack(reg)
+                    self.unbind(temp)
+        # 加载函数参数到对应寄存器
+        for idx, arg_temp in enumerate(instr.args):
+            arg_reg = Riscv.ArgRegs[idx]
+            if arg_reg.occupied:
+                subEmitter.emitStoreToStack(arg_reg)
+                self.unbind(arg_reg.temp)
+            subEmitter.emitLoadFromStack(arg_reg, arg_temp)
+        # 函数调用
+        subEmitter.emitAsm(instr)
+        # 处理寄存器 a0
+        if Riscv.A0.occupied:
+            self.unbind(Riscv.A0.temp)
+        self.bind(instr.dst, Riscv.A0)
+        # 恢复 caller-saved 寄存器（除了 a0）
+        for temp, reg in regs_to_save:
+            if reg is not Riscv.A0:
+                subEmitter.emitLoadFromStack(reg, temp)
+                self.bind(temp, reg)
 
     def allocForLoc(self, loc: Loc, subEmitter: RiscvSubroutineEmitter):
         instr = loc.instr

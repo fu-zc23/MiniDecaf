@@ -42,7 +42,7 @@ class RiscvAsmEmitter():
         for instr in func.getInstrSeq():
             instr.accept(selector)
 
-        info = SubroutineInfo(func.entry)
+        info = SubroutineInfo(func.entry, func.numArgs)
 
         return (selector.seq, info)
 
@@ -129,6 +129,8 @@ class RiscvAsmEmitter():
             self.seq.append(Riscv.Move(instr.dst, instr.src))
 
         # in step9, you need to think about how to pass the parameters and how to store and restore callerSave regs
+        def visitCall(self, instr: Call) -> None:
+            self.seq.append(Riscv.Call(instr.func, instr.dst, instr.args))
         # in step11, you need to think about how to store the array 
 """
 RiscvAsmEmitter: an SubroutineEmitter for RiscV
@@ -152,6 +154,9 @@ class RiscvSubroutineEmitter():
         self.printer.printLabel(info.funcLabel)
 
         # in step9, step11 you can compute the offset of local array and parameters here
+        for i in range(info.numArgs):
+            self.offsets[i] = self.nextLocalOffset
+            self.nextLocalOffset += 4
 
     def emitComment(self, comment: str) -> None:
         # you can add some log here to help you debug
@@ -200,6 +205,12 @@ class RiscvSubroutineEmitter():
                     Riscv.NativeStoreWord(Riscv.CalleeSaved[i], Riscv.SP, 4 * i)
                 )
 
+        self.printer.printInstr(Riscv.NativeStoreWord(Riscv.RA, Riscv.SP, 4 * len(Riscv.CalleeSaved)))
+
+        for key in self.offsets:
+            if key < 8:
+                self.printer.printInstr(Riscv.NativeStoreWord(Riscv.ArgRegs[key], Riscv.SP, self.offsets[key]))
+
         self.printer.printComment("end of prologue")
         self.printer.println("")
 
@@ -225,6 +236,7 @@ class RiscvSubroutineEmitter():
                 self.printer.printInstr(
                     Riscv.NativeLoadWord(Riscv.CalleeSaved[i], Riscv.SP, 4 * i)
                 )
+        self.printer.printInstr(Riscv.NativeLoadWord(Riscv.RA, Riscv.SP, 4 * len(Riscv.CalleeSaved)))
 
         self.printer.printInstr(Riscv.SPAdd(self.nextLocalOffset))
         self.printer.printComment("end of epilogue")

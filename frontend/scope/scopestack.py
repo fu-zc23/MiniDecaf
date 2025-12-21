@@ -8,6 +8,7 @@ class ScopeStack:
     def __init__(self, globalscope: Scope) -> None:
         self.stack = [globalscope]
         self.loopDepth = 0
+        self.globalscope = globalscope
 
     def push(self, scope: Scope) -> None:
         self.stack.append(scope)
