@@ -1,5 +1,6 @@
 from typing import Sequence, Tuple
 
+from frontend.ast.tree import *
 from utils.error import IllegalArgumentException
 from utils.label.label import Label, LabelKind
 from utils.riscv import Riscv, RvBinaryOp, RvUnaryOp
@@ -21,6 +22,7 @@ class RiscvAsmEmitter():
         self,
         allocatableRegs: list[Reg],
         callerSaveRegs: list[Reg],
+        globalVars: dict[str, Declaration],
     ):
         self.allocatableRegs = allocatableRegs
         self.callerSaveRegs = callerSaveRegs
@@ -28,6 +30,12 @@ class RiscvAsmEmitter():
     
         # the start of the asm code
         # int step10, you need to add the declaration of global var here
+        self.printer.println(".data")
+        for name, decl in globalVars.items():
+            self.printer.println(".globl {}".format(name))
+            self.printer.println("{}:".format(name))
+            self.printer.println("    .word {}".format(decl.getattr("symbol").initValue))
+
         self.printer.println(".text")
         self.printer.println(".global main")
         self.printer.println("")
@@ -68,6 +76,15 @@ class RiscvAsmEmitter():
 
         def visitMark(self, instr: Mark) -> None:
             self.seq.append(Riscv.RiscvLabel(instr.label))
+
+        def visitLoadSymbol(self, instr: LoadSymbol) -> None:
+            self.seq.append(Riscv.LoadAddress(instr.dst, instr.symbol))
+
+        def visitLoad(self, instr: Load) -> None:
+            self.seq.append(Riscv.Load(instr.dst, instr.addr, instr.offset))
+
+        def visitStore(self, instr: Store) -> None:
+            self.seq.append(Riscv.Store(instr.src, instr.addr, instr.offset))
 
         def visitLoadImm4(self, instr: LoadImm4) -> None:
             self.seq.append(Riscv.LoadImm(instr.dst, instr.value))

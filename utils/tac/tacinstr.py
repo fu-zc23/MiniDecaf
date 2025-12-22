@@ -67,6 +67,48 @@ class Call(TACInstr):
     def accept(self, v: TACVisitor) -> None:
         v.visitCall(self)
 
+
+class LoadSymbol(TACInstr):
+    def __init__(self, dst: Temp, symbol: str) -> None:
+        super().__init__(InstrKind.SEQ, [dst], [], None)
+        self.dst = dst
+        self.symbol = symbol
+
+    def __str__(self) -> str:
+        return "%s = LOAD_SYMBOL %s" % (self.dst, self.symbol)
+
+    def accept(self, v: TACVisitor) -> None:
+        v.visitLoadSymbol(self)
+
+
+class Load(TACInstr):
+    def __init__(self, dst: Temp, addr: Temp, offset: int) -> None:
+        super().__init__(InstrKind.SEQ, [dst], [addr], None)
+        self.dst = dst
+        self.addr = addr
+        self.offset = offset
+
+    def __str__(self) -> str:
+        return "%s = LOAD %s, %d" % (self.dst, self.addr, self.offset)
+
+    def accept(self, v: TACVisitor) -> None:
+        v.visitLoad(self)
+
+
+class Store(TACInstr):
+    def __init__(self, src: Temp, addr: Temp, offset: int) -> None:
+        super().__init__(InstrKind.SEQ, [], [src, addr], None)
+        self.src = src
+        self.addr = addr
+        self.offset = offset
+
+    def __str__(self) -> str:
+        return "STORE %s, %d(%s)" % (self.src, self.offset, self.addr)
+    
+    def accept(self, v: TACVisitor) -> None:
+        v.visitStore(self)
+
+
 # Loading an immediate 32-bit constant.
 class LoadImm4(TACInstr):
     def __init__(self, dst: Temp, value: int) -> None:

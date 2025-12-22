@@ -38,8 +38,8 @@ class Namer(Visitor[ScopeStack, None]):
         if not program.hasMainFunc():
             raise DecafNoMainFuncError
 
-        for func in program.children:
-            func.accept(self, ctx)
+        for child in program.children:
+            child.accept(self, ctx)
 
     def visitFunction(self, func: Function, ctx: ScopeStack) -> None:
         funcSymbol = ctx.globalscope.lookup(func.ident.value)
@@ -148,9 +148,21 @@ class Namer(Visitor[ScopeStack, None]):
         3. Set the 'symbol' attribute of decl.
         4. If there is an initial value, visit it.
         """
+        is_global = (ctx.top().kind == ScopeKind.GLOBAL)
+        # 检测冲突
         if ctx.conflict(decl.ident.value):
+            if is_global:
+                raise DecafGlobalVarDefinedTwiceError(decl.ident.value)
             raise DecafDeclConflictError(decl.ident.value)
-        symbol = VarSymbol(decl.ident.value, decl.var_t.type)
+        # 创建符号
+        symbol = VarSymbol(decl.ident.value, decl.var_t.type, is_global)
+        # 设置全局变量初始值
+        if is_global:
+            if decl.init_expr:
+                if not isinstance(decl.init_expr, IntLiteral):
+                    raise DecafGlobalVarBadInitValueError(decl.ident.value)
+                symbol.setInitValue(decl.init_expr.value)
+        # 声明符号
         ctx.declare(symbol)
         decl.setattr("symbol", symbol)
         if decl.init_expr:

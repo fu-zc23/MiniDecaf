@@ -73,7 +73,18 @@ class TACFuncEmitter:
         self.func.add(Call(dst, func, args))
         return dst
 
-    def emitLoad(self, value: Union[int, str]) -> Temp:
+    def emitLoadSymbol(self, dst: Temp, symbol: str) -> Temp:
+        self.func.add(LoadSymbol(dst, symbol))
+        return dst
+    
+    def emitLoad(self, dst: Temp, addr: Temp, offset: int) -> Temp:
+        self.func.add(Load(dst, addr, offset))
+        return dst
+
+    def emitStore(self, src: Temp, addr: Temp, offset: int) -> None:
+        self.func.add(Store(src, addr, offset))
+
+    def emitLoadImm4(self, value: Union[int, str]) -> Temp:
         temp = self.freshTemp()
         self.func.add(LoadImm4(temp, value))
         return temp
@@ -149,7 +160,7 @@ class TACGen():
                 param.accept(self, emitter)
             astFunc.body.accept(self, emitter)
             tacFuncs.append(emitter.emitEnd())
-        return TACProg(tacFuncs)
+        return TACProg(tacFuncs, program.globalVars())
 
     def visitBlock(self, block: Block, mv: TACFuncEmitter) -> None:
         for child in block:
@@ -169,7 +180,15 @@ class TACGen():
         """
         1. Set the 'val' attribute of ident as the temp variable of the 'symbol' attribute of ident.
         """
-        ident.setattr("val", ident.getattr("symbol").temp)
+        symbol = ident.getattr("symbol")
+        if isinstance(symbol, VarSymbol) and symbol.isGlobal:
+            addr = mv.freshTemp()
+            mv.emitLoadSymbol(addr, symbol.name)
+            val = mv.freshTemp()
+            mv.emitLoad(val, addr, 0)
+            ident.setattr("val", val)
+        else:
+            ident.setattr("val", symbol.temp)
 
     def visitDeclaration(self, decl: Declaration, mv: TACFuncEmitter) -> None:
         """
@@ -190,9 +209,16 @@ class TACGen():
         3. Set the 'val' attribute of expr as the value of assignment instruction.
         """
         expr.rhs.accept(self, mv)
-        expr.setattr(
-            "val", mv.emitAssignment(expr.lhs.getattr("symbol").temp, expr.rhs.getattr("val"))
-        )
+        symbol = expr.lhs.getattr("symbol")
+        if isinstance(symbol, VarSymbol) and symbol.isGlobal:
+            addr = mv.freshTemp()
+            mv.emitLoadSymbol(addr, symbol.name)
+            mv.emitStore(expr.rhs.getattr("val"), addr, 0)
+            expr.setattr("val", expr.rhs.getattr("val"))
+        else:
+            expr.setattr(
+                "val", mv.emitAssignment(expr.lhs.getattr("symbol").temp, expr.rhs.getattr("val"))
+            )
 
     def visitParameter(self, param: Parameter, mv: TACFuncEmitter) -> None:
         param.getattr("symbol").temp = mv.freshTemp()
@@ -316,7 +342,7 @@ class TACGen():
         mv.emitLabel(exitLabel)
 
     def visitIntLiteral(self, expr: IntLiteral, mv: TACFuncEmitter) -> None:
-        expr.setattr("val", mv.emitLoad(expr.value))
+        expr.setattr("val", mv.emitLoadImm4(expr.value))
 
     def visitNULL(self, stmt: NullType, mv: TACFuncEmitter) -> None:
         pass
